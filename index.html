@@ -74,6 +74,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 #viewer img{max-width:100%;max-height:85dvh;object-fit:contain}
 #vtimer{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.2);padding:6px 14px;border-radius:20px;font-weight:700}
 #vclose{position:absolute;top:20px;left:20px;background:rgba(255,255,255,.2);width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
+@media(max-width:767px){#nbtn{display:none}}
 </style>
 </head>
 <body>
@@ -81,7 +82,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 <input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice" inputmode="numeric">
 <button id="join" type="button">Apri</button><div class="err" id="err">Codice errato o nome mancante!</div></div></div>
 <div id="chat"><header><div class="status" id="status">In attesa...</div>
-<div class="hbtns"><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
+<div class="hbtns"><button class="icon-btn" id="nbtn" type="button" title="Banner notifica desktop">🔕</button><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
 <div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
 <div id="msgs"></div>
 <div id="rprev"><div class="info"><strong id="rname"></strong><p id="rtext"></p></div><button id="rcanc" type="button">✕</button></div>
@@ -103,8 +104,47 @@ let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,t
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
 const dayLabel=ts=>{const d=new Date(ts),now=new Date(),y=new Date();y.setDate(now.getDate()-1);if(d.toDateString()===now.toDateString())return"Oggi";if(d.toDateString()===y.toDateString())return"Ieri";return d.toLocaleDateString("it-IT",{day:"numeric",month:"short"})};
+let unreadCount=0,bannerOn=localStorage.getItem("pc_banner")==="1";
+const syncBell=()=>{$("nbtn").textContent=bannerOn?"🔔":"🔕";$("nbtn").title=bannerOn?"Banner attivo (clicca per disattivare)":"Solo badge icona (clicca per attivare banner)"};
+syncBell();
+$("nbtn").onclick=async()=>{
+  if(!bannerOn){
+    if("Notification" in window&&Notification.permission!=="granted"){
+      const p=await Notification.requestPermission();
+      if(p!=="granted")return;
+    }
+    bannerOn=true;
+  }else{
+    bannerOn=false;
+  }
+  localStorage.setItem("pc_banner",bannerOn?"1":"0");
+  syncBell();
+};
+const updateBadge=n=>{
+  unreadCount=n;
+  document.title=n>0?`(${n}) Note`:"Note";
+  if(!isMobile()&&"setAppBadge" in navigator){
+    n>0?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge().catch(()=>{});
+  }
+};
+const notifyDesktop=()=>{
+  if(isMobile()||!document.hidden)return;
+  updateBadge(unreadCount+1);
+  if(bannerOn&&"Notification" in window&&Notification.permission==="granted"){
+    const n=new Notification("Note",{body:"Nuova notifica",silent:true,tag:"note-ping"});
+    n.onclick=()=>{window.focus();n.close()};
+  }
+};
 const markRead=(key,m)=>{if(m.sender!==me&&!m.read&&!document.hidden)ref.child(key).update({read:true})};
-const scanUnread=()=>{if(document.hidden)return;document.querySelectorAll(".row.other[data-unread='1']").forEach(el=>{const k=el.id.replace("msg-","");ref.child(k).update({read:true});delete el.dataset.unread})};
+const scanUnread=()=>{
+  if(document.hidden)return;
+  updateBadge(0);
+  document.querySelectorAll(".row.other[data-unread='1']").forEach(el=>{
+    const k=el.id.replace("msg-","");
+    ref.child(k).update({read:true});
+    delete el.dataset.unread;
+  });
+};
 document.addEventListener("visibilitychange",scanUnread);
 window.addEventListener("focus",scanUnread);
 const jumpTo=r=>{
@@ -186,7 +226,10 @@ const dl=dayLabel(m.timestamp);
 if(dl!==lastDay){lastDay=dl;const dp=document.createElement("div");dp.className="day-pill";dp.textContent=dl;$("msgs").appendChild(dp)}
 const mine=m.sender===me,r=document.createElement("div");r.id="msg-"+key;r.className="row "+(mine?"me":"other");
 if(m.text){r.dataset.txt=m.text;r.dataset.snd=m.sender}
-if(!mine&&!m.read){if(!document.hidden){markRead(key,m)}else{r.dataset.unread="1"}}
+if(!mine&&!m.read){
+  if(!document.hidden){markRead(key,m)}
+  else{r.dataset.unread="1";notifyDesktop()}
+}
 if(!mine){const sn=document.createElement("div");sn.className="name";sn.textContent=m.sender;r.appendChild(sn)}
 const b=document.createElement("div");b.className="bbl";
 if(m.img){
