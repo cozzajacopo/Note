@@ -30,8 +30,8 @@ button:hover{opacity:.92}
 #chat{width:100%;max-width:860px;height:100dvh;background:var(--bg);display:none;flex-direction:column;box-shadow:0 0 30px rgba(15,23,42,.05)}
 @media(min-width:880px){body{padding:16px}#chat{height:calc(100dvh - 32px);border-radius:18px;border:1px solid var(--line);overflow:hidden}}
 header{padding:.9rem 1.2rem;background:var(--surf);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:.6rem}
-.title{font-weight:700;font-size:1.05rem;color:var(--txt)}.status{font-size:.78rem;color:var(--mut);margin-top:2px}
-.status.on{color:#059669;font-weight:500}.status.typing{color:#6d28d9;font-style:italic;font-weight:500}
+.status{font-size:.85rem;color:var(--mut);font-weight:500}
+.status.on{color:#059669;font-weight:600}.status.typing{color:#6d28d9;font-style:italic;font-weight:600}
 .hbtns{display:flex;gap:.45rem;align-items:center}
 .icon-btn{width:auto;padding:.45rem .7rem;font-size:.85rem;background:#ffffff;color:var(--txt);border:1px solid var(--line);border-radius:10px}
 .out{width:auto;padding:.45rem .85rem;font-size:.8rem;background:#ffffff;color:var(--mut);border:1px solid var(--line);border-radius:10px}
@@ -80,7 +80,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 <div id="login"><div class="card"><h1>Note Personali</h1><p class="sub">Inserisci nome e codice di accesso</p>
 <input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice" inputmode="numeric">
 <button id="join" type="button">Apri</button><div class="err" id="err">Codice errato o nome mancante!</div></div></div>
-<div id="chat"><header><div><div class="title">Note</div><div class="status" id="status">In attesa...</div></div>
+<div id="chat"><header><div class="status" id="status">In attesa...</div>
 <div class="hbtns"><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
 <div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
 <div id="msgs"></div>
@@ -142,9 +142,21 @@ last.scrollIntoView({behavior:"smooth",block:"center"});
 last.classList.add("hl");
 }
 };
-const start=()=>{
+const migrateOld=async()=>{
+const snap=await ref.once("value");
+if(!snap.exists()){
+const oldSnap=await db.ref("rooms/2580/messages").once("value");
+if(oldSnap.exists()){
+const clean={};
+oldSnap.forEach(c=>{const v=c.val();if(v.sender!=="Bot Test")clean[c.key]=v});
+if(Object.keys(clean).length)await ref.set(clean);
+}
+}
+};
+const start=async()=>{
 lastDay="";$("msgs").innerHTML="";
 $("login").style.display="none";$("chat").style.display="flex";setup();
+await migrateOld();
 ref.on("child_added",s=>draw(s.key,s.val()));
 ref.on("child_changed",s=>{const t=$("tick-"+s.key);if(t&&s.val().read)t.classList.add("read")});
 ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove()});
