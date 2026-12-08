@@ -1,3 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Note</title>
+<link id="icon" rel="apple-touch-icon" href="">
+<script>
+const c=document.createElement("canvas");c.width=c.height=512;
+const x=c.getContext("2d"),g=x.createLinearGradient(0,0,512,512);
+g.addColorStop(0,"#f3f2ee");g.addColorStop(1,"#e5e4df");
+x.fillStyle=g;x.fillRect(0,0,512,512);x.fillStyle="#475569";
+x.font="bold 240px sans-serif";x.textAlign="center";x.textBaseline="middle";
+x.fillText("✦",256,265);document.getElementById("icon").href=c.toDataURL();
+</script>
+<style>
+:root{--bg:#faf9f6;--surf:#f3f2ee;--line:#e5e4df;--pri:#ecebf5;--pri-btn:#5b537c;--txt:#1e293b;--mut:#64748b;--quote:#e4e2ec}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{background:#efeee9;color:var(--txt);height:100dvh;display:flex;justify-content:center;overflow:hidden}
+#login{width:100%;max-width:400px;padding:2rem;display:flex;flex-direction:column;justify-content:center}
+.card{background:#ffffff;padding:2rem;border-radius:20px;border:1px solid var(--line);box-shadow:0 8px 24px rgba(15,23,42,.04);display:flex;flex-direction:column;gap:1rem}
+h1{font-size:1.5rem;text-align:center;color:var(--txt)}.sub{color:var(--mut);font-size:.9rem;text-align:center}
+input,button{width:100%;padding:.9rem 1rem;border-radius:12px;border:none;font-size:1rem;outline:none}
+input{background:var(--bg);color:var(--txt);border:1px solid var(--line)}
+input:focus{border-color:#a5b4fc}
+button{background:var(--pri-btn);color:#ffffff;font-weight:600;cursor:pointer;transition:opacity .15s}
+button:hover{opacity:.92}
+.err{color:#dc2626;font-size:.85rem;text-align:center;display:none}
+#chat{width:100%;max-width:860px;height:100dvh;background:var(--bg);display:none;flex-direction:column;box-shadow:0 0 30px rgba(15,23,42,.05)}
+@media(min-width:880px){body{padding:16px}#chat{height:calc(100dvh - 32px);border-radius:18px;border:1px solid var(--line);overflow:hidden}}
+header{padding:.9rem 1.2rem;background:var(--surf);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:.6rem}
+.status{font-size:.85rem;color:var(--mut);font-weight:500}
+.status.on{color:#059669;font-weight:600}.status.typing{color:#6d28d9;font-style:italic;font-weight:600}
+.hbtns{display:flex;gap:.45rem;align-items:center}
+.icon-btn{width:auto;padding:.45rem .7rem;font-size:.85rem;background:#ffffff;color:var(--txt);border:1px solid var(--line);border-radius:10px}
+.out{width:auto;padding:.45rem .85rem;font-size:.8rem;background:#ffffff;color:var(--mut);border:1px solid var(--line);border-radius:10px}
+#sbar{display:none;background:var(--surf);padding:.55rem 1.2rem;border-bottom:1px solid var(--line);align-items:center;gap:.5rem}
+#sinput{flex:1;padding:.5rem .85rem;font-size:.9rem;border-radius:10px;background:#ffffff;border:1px solid var(--line)}
+#scount{font-size:.78rem;color:var(--mut);white-space:nowrap}
+#sclose{width:auto;padding:.35rem .65rem;background:transparent;color:var(--mut);font-size:1rem}
+#msgs{flex:1;overflow-y:auto;padding:1.2rem 1.2rem 1.5rem;display:flex;flex-direction:column;gap:.85rem;scroll-behavior:smooth}
+#msgs::-webkit-scrollbar{width:6px}#msgs::-webkit-scrollbar-thumb{background:#d6d3cd;border-radius:999px}
+.day-pill{align-self:center;background:#ffffff;border:1px solid var(--line);color:var(--mut);font-size:.72rem;font-weight:600;padding:4px 12px;border-radius:999px;margin:.4rem 0;letter-spacing:.2px}
+.row{display:flex;flex-direction:column;max-width:82%;min-width:0;border-radius:18px;transition:opacity .2s}.me{align-self:flex-end;align-items:flex-end}.other{align-self:flex-start;align-items:flex-start}
+@media(min-width:700px){.row{max-width:66%}}
+.row.dim{opacity:.25}
+.row.hl .bbl{box-shadow:0 0 0 2px #8b5cf6}
+.name{font-size:.72rem;color:var(--mut);margin-bottom:3px;padding:0 4px;font-weight:500}
+.bbl{padding:.7rem .95rem;border-radius:16px;line-height:1.45;font-size:.95rem;word-wrap:break-word;overflow-wrap:break-word;white-space:pre-wrap;max-width:100%;transition:box-shadow .3s ease}
+.me .bbl{background:var(--pri);color:var(--txt);border:1px solid #dedcf0;border-bottom-right-radius:4px}
+.other .bbl{background:#ffffff;color:var(--txt);border:1px solid var(--line);border-bottom-left-radius:4px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+.photo-pill{display:flex;align-items:center;gap:8px;font-weight:600;padding:.2rem 0;cursor:pointer;color:var(--pri-btn)}
+.q{background:var(--quote);border-left:3px solid #94a3b8;padding:.45rem .65rem;border-radius:8px;margin-bottom:.45rem;font-size:.8rem;max-width:100%;overflow:hidden;cursor:pointer;white-space:normal}
+.other .q{background:#f4f3ef}
+.q:active{opacity:.75}
+.q strong{display:block;font-size:.72rem;color:#475569;margin-bottom:2px}
+.q span{color:#64748b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.meta{font-size:.66rem;color:var(--mut);margin-top:4px;display:flex;align-items:center;justify-content:flex-end;gap:4px;font-variant-numeric:tabular-nums;white-space:normal}
+.ticks{font-size:.74rem;letter-spacing:-1.5px;color:#94a3b8;font-weight:600}
+.ticks.read{color:#2563eb}
+.actions{display:flex;gap:12px;margin-top:4px;align-items:center}
+.rhint{font-size:.72rem;color:var(--mut);cursor:pointer;padding:2px 0}.dhint{font-size:.72rem;color:#dc2626;cursor:pointer;padding:2px 0}
+#rprev{display:none;background:var(--surf);padding:.6rem 1.2rem;border-top:1px solid var(--line);justify-content:space-between;align-items:center;gap:.5rem}
+#rprev .info{border-left:3px solid var(--pri-btn);padding-left:.6rem;overflow:hidden;flex:1;min-width:0}
+#rprev strong{font-size:.78rem;color:var(--pri-btn);display:block}#rprev p{font-size:.82rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rcanc{width:auto;background:transparent;color:var(--mut);padding:.2rem .5rem;font-size:1.1rem;flex-shrink:0}
+form{display:flex;gap:.55rem;padding:.8rem 1.1rem;background:var(--surf);border-top:1px solid var(--line);align-items:flex-end}
+form textarea{flex:1;background:#ffffff;color:var(--txt);border:1px solid var(--line);border-radius:20px;padding:.65rem 1.05rem;font-size:.98rem;font-family:inherit;line-height:1.35;resize:none;outline:none;max-height:130px;overflow-y:auto;height:44px}
+form textarea:focus{border-color:#c7d2fe}
+.cam{background:#ffffff;color:var(--txt);border:1px solid var(--line);border-radius:50%;width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0;padding:0}
+form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:44px;flex-shrink:0}
+#viewer{display:none;position:fixed;inset:0;background:rgba(15,23,42,.95);z-index:99;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+#viewer img{max-width:100%;max-height:85dvh;object-fit:contain}
+#vtimer{position:absolute;top:20px;right:20px;background:rgba(255,255,255,.2);padding:6px 14px;border-radius:20px;font-weight:700}
+#vclose{position:absolute;top:20px;left:20px;background:rgba(255,255,255,.2);width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="login"><div class="card"><h1>Note Personali</h1><p class="sub">Inserisci nome e codice di accesso</p>
+<input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice" inputmode="numeric">
+<button id="join" type="button">Apri</button><div class="err" id="err">Codice errato o nome mancante!</div></div></div>
+<div id="chat"><header><div class="status" id="status">In attesa...</div>
+<div class="hbtns"><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
+<div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
+<div id="msgs"></div>
+<div id="rprev"><div class="info"><strong id="rname"></strong><p id="rtext"></p></div><button id="rcanc" type="button">✕</button></div>
+<form id="form">
+<input type="file" id="finput" accept="image/*" hidden>
+<button type="button" class="cam" id="cambtn">📷</button>
+<textarea id="minput" rows="1" placeholder="Scrivi una nota..." autocomplete="off"></textarea>
+<button type="submit">Invia</button>
+</form></div>
+<div id="viewer"><div id="vclose">✕</div><div id="vtimer">5s</div><img id="vimg" src=""></div>
 <script>
 const PIN="2110",H="https://",BASE=H+"www.gstatic"+".com/firebasejs/10.14.1/";
 const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src=s;e.onload=r;e.onerror=j;document.head.appendChild(e)});
