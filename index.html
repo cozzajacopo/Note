@@ -78,9 +78,9 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 </style>
 </head>
 <body>
-<div id="login"><div class="card"><h1>Note Personali</h1><p class="sub">Inserisci nome e codice di accesso</p>
-<input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice" inputmode="numeric">
-<button id="join" type="button">Apri</button><div class="err" id="err">Codice errato o nome mancante!</div></div></div>
+<div id="login"><div class="card"><h1>Note Personali</h1><p class="sub">Inserisci nome e codice cartella</p>
+<input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice (min. 4 cifre)" inputmode="numeric">
+<button id="join" type="button">Apri</button><div class="err" id="err">Inserisci nome e un codice di almeno 4 cifre!</div></div></div>
 <div id="chat"><header><div class="status" id="status">In attesa...</div>
 <div class="hbtns"><button class="icon-btn" id="nbtn" type="button" title="Banner notifica desktop">🔕</button><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
 <div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
@@ -94,12 +94,12 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 </form></div>
 <div id="viewer"><div id="vclose">✕</div><div id="vtimer">5s</div><img id="vimg" src=""></div>
 <script>
-const PIN="2110",H="https://",BASE=H+"www.gstatic"+".com/firebasejs/10.14.1/";
+const H="https://",BASE=H+"www.gstatic"+".com/firebasejs/10.14.1/";
 const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src=s;e.onload=r;e.onerror=j;document.head.appendChild(e)});
 (async()=>{
 await load(BASE+"firebase-app-compat.js");await load(BASE+"firebase-database-compat.js");
 firebase.initializeApp({apiKey:"AIzaSyB0le05057h2qg0doT7qaa9WG",authDomain:"text-84a64.firebaseapp"+".com",databaseURL:H+"text-84a64-default-rtdb.europe-west1.firebasedatabase"+".app",projectId:"text-84a64",storageBucket:"text-84a64.firebasestorage"+".app",messagingSenderId:"773731545075"});
-const db=firebase.database(),ref=db.ref("rooms/"+PIN+"/messages"),pres=db.ref("rooms/"+PIN+"/presence"),$=i=>document.getElementById(i);
+const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres;
 let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,vtm=null,lastDay="";
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
@@ -202,9 +202,9 @@ else if(o.online&&o.typing){st.textContent=o.name+" sta scrivendo...";st.classNa
 else if(o.online){st.textContent="● "+o.name+" è online";st.className="status on"}
 else{st.textContent=o.name+" — ultimo accesso alle "+new Date(o.last).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});st.className="status"}});
 }
-if(me&&sp===PIN)start();
-$("join").onclick=()=>{const n=$("user").value.trim(),p=$("pin").value.trim();if(!n||p!==PIN){$("err").style.display="block";return}me=n;localStorage.setItem("u",n);localStorage.setItem("p",p);start()};
-$("out").onclick=()=>{if(me)pres.child(mk()).update({online:false,typing:false,last:Date.now()});localStorage.removeItem("p");location.reload()};
+if(me&&sp&&sp.length>=4){ref=db.ref("rooms/"+sp+"/messages");pres=db.ref("rooms/"+sp+"/presence");start()}
+$("join").onclick=()=>{const n=$("user").value.trim(),p=$("pin").value.trim().replace(/[.#$\[\]\/]/g,"");if(!n||p.length<4){$("err").style.display="block";return}me=n;sp=p;localStorage.setItem("u",n);localStorage.setItem("p",p);ref=db.ref("rooms/"+p+"/messages");pres=db.ref("rooms/"+p+"/presence");start()};
+$("out").onclick=()=>{if(me&&pres)pres.child(mk()).update({online:false,typing:false,last:Date.now()});localStorage.removeItem("p");location.reload()};
 $("rcanc").onclick=()=>{rep=null;$("rprev").style.display="none"};
 const setRep=(key,m)=>{if(m.img)return;rep={id:key,sender:m.sender,text:m.text};$("rname").textContent="Rispondi a "+m.sender;$("rtext").textContent=m.text;$("rprev").style.display="flex";$("minput").focus()};
 $("form").onsubmit=e=>{e.preventDefault();const t=$("minput").value.trim();if(!t)return;clearTimeout(tm);pres.child(mk()).update({typing:false});ref.push({sender:me,text:t,timestamp:Date.now(),replyTo:rep,read:false});$("minput").value="";$("minput").style.height="44px";rep=null;$("rprev").style.display="none"};
