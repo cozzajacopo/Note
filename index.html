@@ -39,9 +39,13 @@ header{padding:.9rem 1.2rem;background:var(--surf);display:flex;justify-content:
 #sinput{flex:1;padding:.5rem .85rem;font-size:.9rem;border-radius:10px;background:#ffffff;border:1px solid var(--line)}
 #scount{font-size:.78rem;color:var(--mut);white-space:nowrap}
 #sclose{width:auto;padding:.35rem .65rem;background:transparent;color:var(--mut);font-size:1rem}
-#msgs{flex:1;overflow-y:auto;padding:1.2rem 1.2rem 1.5rem;display:flex;flex-direction:column;gap:.85rem;scroll-behavior:smooth}
+#msgs{flex:1;overflow-y:auto;padding:1.2rem 1.2rem 1.5rem;display:flex;flex-direction:column;gap:.85rem}
+#msgs.smooth{scroll-behavior:smooth}
 #msgs::-webkit-scrollbar{width:6px}#msgs::-webkit-scrollbar-thumb{background:#d6d3cd;border-radius:999px}
 .day-pill{align-self:center;background:#ffffff;border:1px solid var(--line);color:var(--mut);font-size:.72rem;font-weight:600;padding:4px 12px;border-radius:999px;margin:.4rem 0;letter-spacing:.2px}
+.unread-banner{align-self:stretch;display:flex;align-items:center;gap:10px;margin:.5rem 0;color:var(--pri-btn);font-size:.76rem;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+.unread-banner::before,.unread-banner::after{content:"";flex:1;height:1px;background:#d4d0e6}
+.unread-banner span{background:var(--pri);border:1px solid #d4d0e6;padding:4px 12px;border-radius:999px}
 .row{display:flex;flex-direction:column;max-width:82%;min-width:0;border-radius:18px;transition:opacity .2s}.me{align-self:flex-end;align-items:flex-end}.other{align-self:flex-start;align-items:flex-start}
 @media(min-width:700px){.row{max-width:66%}}
 .row.dim{opacity:.25}
@@ -100,7 +104,7 @@ const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src
 await load(BASE+"firebase-app-compat.js");await load(BASE+"firebase-database-compat.js");
 firebase.initializeApp({apiKey:"AIzaSyB0le05057h2qg0doT7qaa9WG",authDomain:"text-84a64.firebaseapp"+".com",databaseURL:H+"text-84a64-default-rtdb.europe-west1.firebasedatabase"+".app",projectId:"text-84a64",storageBucket:"text-84a64.firebasestorage"+".app",messagingSenderId:"773731545075"});
 const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres;
-let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,vtm=null,lastDay="";
+let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,vtm=null,lastDay="",unreadBannerShown=false,isInitialLoad=true;
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
 const dayLabel=ts=>{const d=new Date(ts),now=new Date(),y=new Date();y.setDate(now.getDate()-1);if(d.toDateString()===now.toDateString())return"Oggi";if(d.toDateString()===y.toDateString())return"Ieri";return d.toLocaleDateString("it-IT",{day:"numeric",month:"short"})};
@@ -134,6 +138,10 @@ const notifyDesktop=()=>{
     const n=new Notification("Note",{body:"Nuova notifica",silent:true,tag:"note-ping"});
     n.onclick=()=>{window.focus();n.close()};
   }
+};
+const clearUnreadBanner=()=>{
+  const b=$("unread-banner");
+  if(b)b.remove();
 };
 const markRead=(key,m)=>{if(m.sender!==me&&!m.read&&!document.hidden)ref.child(key).update({read:true})};
 const scanUnread=()=>{
@@ -182,10 +190,21 @@ last.scrollIntoView({behavior:"smooth",block:"center"});
 last.classList.add("hl");
 }
 };
-const start=()=>{
-lastDay="";$("msgs").innerHTML="";
+const start=async()=>{
+lastDay="";unreadBannerShown=false;isInitialLoad=true;
+const box=$("msgs");
+box.innerHTML="";box.classList.remove("smooth");box.style.visibility="hidden";
 $("login").style.display="none";$("chat").style.display="flex";setup();
-ref.on("child_added",s=>draw(s.key,s.val()));
+const loadedKeys=new Set();
+const snap=await ref.once("value");
+snap.forEach(s=>{loadedKeys.add(s.key);draw(s.key,s.val(),true)});
+const ub=$("unread-banner");
+if(ub){ub.scrollIntoView({behavior:"auto",block:"start"})}
+else{box.scrollTop=box.scrollHeight}
+box.style.visibility="visible";
+requestAnimationFrame(()=>box.classList.add("smooth"));
+isInitialLoad=false;
+ref.on("child_added",s=>{if(!loadedKeys.has(s.key)){loadedKeys.add(s.key);draw(s.key,s.val(),false)}});
 ref.on("child_changed",s=>{const t=$("tick-"+s.key);if(t&&s.val().read)t.classList.add("read")});
 ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove()});
 };
@@ -207,10 +226,11 @@ $("join").onclick=()=>{const n=$("user").value.trim(),p=$("pin").value.trim().re
 $("out").onclick=()=>{if(me&&pres)pres.child(mk()).update({online:false,typing:false,last:Date.now()});localStorage.removeItem("p");location.reload()};
 $("rcanc").onclick=()=>{rep=null;$("rprev").style.display="none"};
 const setRep=(key,m)=>{if(m.img)return;rep={id:key,sender:m.sender,text:m.text};$("rname").textContent="Rispondi a "+m.sender;$("rtext").textContent=m.text;$("rprev").style.display="flex";$("minput").focus()};
-$("form").onsubmit=e=>{e.preventDefault();const t=$("minput").value.trim();if(!t)return;clearTimeout(tm);pres.child(mk()).update({typing:false});ref.push({sender:me,text:t,timestamp:Date.now(),replyTo:rep,read:false});$("minput").value="";$("minput").style.height="44px";rep=null;$("rprev").style.display="none"};
+$("form").onsubmit=e=>{e.preventDefault();const t=$("minput").value.trim();if(!t)return;clearUnreadBanner();clearTimeout(tm);pres.child(mk()).update({typing:false});ref.push({sender:me,text:t,timestamp:Date.now(),replyTo:rep,read:false});$("minput").value="";$("minput").style.height="44px";rep=null;$("rprev").style.display="none"};
 $("cambtn").onclick=()=>$("finput").click();
 $("finput").onchange=e=>{
 const f=e.target.files[0];if(!f)return;
+clearUnreadBanner();
 const rd=new FileReader();
 rd.onload=ev=>{const im=new Image();im.onload=()=>{const cv=document.createElement("canvas"),max=800;let w=im.width,h=im.height;if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max}else{w=Math.round(w*max/h);h=max}}cv.width=w;cv.height=h;cv.getContext("2d").drawImage(im,0,0,w,h);ref.push({sender:me,img:cv.toDataURL("image/jpeg",0.65),timestamp:Date.now(),read:false})};im.src=ev.target.result};
 rd.readAsDataURL(f);e.target.value="";
@@ -221,14 +241,24 @@ const close=()=>{clearInterval(vtm);$("viewer").style.display="none";$("vimg").s
 $("viewer").onclick=close;
 vtm=setInterval(()=>{sec--;$("vtimer").textContent=sec+"s";if(sec<=0)close()},1000);
 }
-function draw(key,m){
+function draw(key,m,bulk){
 const dl=dayLabel(m.timestamp);
 if(dl!==lastDay){lastDay=dl;const dp=document.createElement("div");dp.className="day-pill";dp.textContent=dl;$("msgs").appendChild(dp)}
-const mine=m.sender===me,r=document.createElement("div");r.id="msg-"+key;r.className="row "+(mine?"me":"other");
+const mine=m.sender===me;
+if(!mine&&!m.read&&!unreadBannerShown&&(bulk||document.hidden)){
+  unreadBannerShown=true;
+  clearUnreadBanner();
+  const ub=document.createElement("div");
+  ub.id="unread-banner";ub.className="unread-banner";
+  const spn=document.createElement("span");spn.textContent="Nuovi messaggi non letti";
+  ub.appendChild(spn);
+  $("msgs").appendChild(ub);
+}
+const r=document.createElement("div");r.id="msg-"+key;r.className="row "+(mine?"me":"other");
 if(m.text){r.dataset.txt=m.text;r.dataset.snd=m.sender}
 if(!mine&&!m.read){
   if(!document.hidden){markRead(key,m)}
-  else{r.dataset.unread="1";notifyDesktop()}
+  else{r.dataset.unread="1";if(!bulk)notifyDesktop()}
 }
 if(!mine){const sn=document.createElement("div");sn.className="name";sn.textContent=m.sender;r.appendChild(sn)}
 const b=document.createElement("div");b.className="bbl";
@@ -247,7 +277,8 @@ b.appendChild(mt);
 const act=document.createElement("div");act.className="actions";
 if(!m.img){const h=document.createElement("div");h.className="rhint";h.textContent="Rispondi";h.onclick=()=>setRep(key,m);act.appendChild(h)}
 if(mine){const d=document.createElement("div");d.className="dhint";d.textContent="Elimina";d.onclick=()=>{if(confirm("Eliminare?"))ref.child(key).remove()};act.appendChild(d)}
-r.append(b,act);$("msgs").appendChild(r);$("msgs").scrollTop=$("msgs").scrollHeight;
+r.append(b,act);$("msgs").appendChild(r);
+if(!bulk){$("msgs").scrollTop=$("msgs").scrollHeight}
 }
 })();
 </script>
