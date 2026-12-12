@@ -104,7 +104,7 @@ const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src
 await load(BASE+"firebase-app-compat.js");await load(BASE+"firebase-database-compat.js");
 firebase.initializeApp({apiKey:"AIzaSyB0le05057h2qg0doT7qaa9WG",authDomain:"text-84a64.firebaseapp"+".com",databaseURL:H+"text-84a64-default-rtdb.europe-west1.firebasedatabase"+".app",projectId:"text-84a64",storageBucket:"text-84a64.firebasestorage"+".app",messagingSenderId:"773731545075"});
 const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres;
-let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,vtm=null,lastDay="",unreadBannerShown=false,isInitialLoad=true;
+let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,vtm=null,lastDay="",unreadBannerShown=false;
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
 const dayLabel=ts=>{const d=new Date(ts),now=new Date(),y=new Date();y.setDate(now.getDate()-1);if(d.toDateString()===now.toDateString())return"Oggi";if(d.toDateString()===y.toDateString())return"Ieri";return d.toLocaleDateString("it-IT",{day:"numeric",month:"short"})};
@@ -118,18 +118,12 @@ $("nbtn").onclick=async()=>{
       if(p!=="granted")return;
     }
     bannerOn=true;
-  }else{
-    bannerOn=false;
-  }
-  localStorage.setItem("pc_banner",bannerOn?"1":"0");
-  syncBell();
+  }else{bannerOn=false}
+  localStorage.setItem("pc_banner",bannerOn?"1":"0");syncBell();
 };
 const updateBadge=n=>{
-  unreadCount=n;
-  document.title=n>0?`(${n}) Note`:"Note";
-  if(!isMobile()&&"setAppBadge" in navigator){
-    n>0?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge().catch(()=>{});
-  }
+  unreadCount=n;document.title=n>0?`(${n}) Note`:"Note";
+  if(!isMobile()&&"setAppBadge" in navigator){n>0?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge().catch(()=>{})}
 };
 const notifyDesktop=()=>{
   if(isMobile()||!document.hidden)return;
@@ -139,19 +133,11 @@ const notifyDesktop=()=>{
     n.onclick=()=>{window.focus();n.close()};
   }
 };
-const clearUnreadBanner=()=>{
-  const b=$("unread-banner");
-  if(b)b.remove();
-};
+const clearUnreadBanner=()=>{const b=$("unread-banner");if(b)b.remove()};
 const markRead=(key,m)=>{if(m.sender!==me&&!m.read&&!document.hidden)ref.child(key).update({read:true})};
 const scanUnread=()=>{
-  if(document.hidden)return;
-  updateBadge(0);
-  document.querySelectorAll(".row.other[data-unread='1']").forEach(el=>{
-    const k=el.id.replace("msg-","");
-    ref.child(k).update({read:true});
-    delete el.dataset.unread;
-  });
+  if(document.hidden)return;updateBadge(0);
+  document.querySelectorAll(".row.other[data-unread='1']").forEach(el=>{const k=el.id.replace("msg-","");ref.child(k).update({read:true});delete el.dataset.unread});
 };
 document.addEventListener("visibilitychange",scanUnread);
 window.addEventListener("focus",scanUnread);
@@ -163,47 +149,30 @@ target.scrollIntoView({behavior:"smooth",block:"center"});
 target.classList.remove("hl");void target.offsetWidth;target.classList.add("hl");
 setTimeout(()=>target.classList.remove("hl"),1500);
 };
-$("sbtn").onclick=()=>{
-const open=$("sbar").style.display==="flex";
-$("sbar").style.display=open?"none":"flex";
-if(!open){$("sinput").focus()}else{resetSearch()}
-};
+$("sbtn").onclick=()=>{const open=$("sbar").style.display==="flex";$("sbar").style.display=open?"none":"flex";if(!open){$("sinput").focus()}else{resetSearch()}};
 $("sclose").onclick=()=>{$("sbar").style.display="none";resetSearch()};
-function resetSearch(){
-$("sinput").value="";$("scount").textContent="";
-document.querySelectorAll(".row").forEach(el=>el.classList.remove("dim","hl"));
-}
+function resetSearch(){$("sinput").value="";$("scount").textContent="";document.querySelectorAll(".row").forEach(el=>el.classList.remove("dim","hl"))}
 $("sinput").oninput=()=>{
-const q=$("sinput").value.trim().toLowerCase();
-const rows=[...document.querySelectorAll(".row")];
+const q=$("sinput").value.trim().toLowerCase();const rows=[...document.querySelectorAll(".row")];
 if(!q){rows.forEach(el=>el.classList.remove("dim","hl"));$("scount").textContent="";return}
 let matches=[];
-rows.forEach(el=>{
-const txt=(el.dataset.txt||"").toLowerCase();
-if(txt.includes(q)){el.classList.remove("dim");matches.push(el)}
-else{el.classList.add("dim");el.classList.remove("hl")}
-});
+rows.forEach(el=>{const txt=(el.dataset.txt||"").toLowerCase();if(txt.includes(q)){el.classList.remove("dim");matches.push(el)}else{el.classList.add("dim");el.classList.remove("hl")}});
 $("scount").textContent=matches.length?matches.length+" trovati":"Nessuno";
-if(matches.length){
-const last=matches[matches.length-1];
-last.scrollIntoView({behavior:"smooth",block:"center"});
-last.classList.add("hl");
-}
+if(matches.length){const last=matches[matches.length-1];last.scrollIntoView({behavior:"smooth",block:"center"});last.classList.add("hl")}
 };
 const start=async()=>{
-lastDay="";unreadBannerShown=false;isInitialLoad=true;
-const box=$("msgs");
-box.innerHTML="";box.classList.remove("smooth");box.style.visibility="hidden";
+lastDay="";unreadBannerShown=false;
+const box=$("msgs");box.innerHTML="";box.classList.remove("smooth");box.style.visibility="hidden";
 $("login").style.display="none";$("chat").style.display="flex";setup();
 const loadedKeys=new Set();
-const snap=await ref.once("value");
+let snap;
+try{snap=await ref.once("value")}catch(e){localStorage.removeItem("p");$("chat").style.display="none";$("login").style.display="flex";$("err").textContent="Codice errato!";$("err").style.display="block";return}
 snap.forEach(s=>{loadedKeys.add(s.key);draw(s.key,s.val(),true)});
 const ub=$("unread-banner");
 if(ub){ub.scrollIntoView({behavior:"auto",block:"start"})}
 else{box.scrollTop=box.scrollHeight}
 box.style.visibility="visible";
 requestAnimationFrame(()=>box.classList.add("smooth"));
-isInitialLoad=false;
 ref.on("child_added",s=>{if(!loadedKeys.has(s.key)){loadedKeys.add(s.key);draw(s.key,s.val(),false)}});
 ref.on("child_changed",s=>{const t=$("tick-"+s.key);if(t&&s.val().read)t.classList.add("read")});
 ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove()});
@@ -212,9 +181,7 @@ function setup(){
 const mp=pres.child(mk());
 db.ref(".info/connected").on("value",s=>{if(s.val()===true){mp.onDisconnect().set({name:me,online:false,typing:false,last:firebase.database.ServerValue.TIMESTAMP});mp.set({name:me,online:true,typing:false,last:firebase.database.ServerValue.TIMESTAMP})}});
 $("minput").oninput=()=>{const el=$("minput");el.style.height="44px";el.style.height=Math.min(el.scrollHeight,130)+"px";mp.update({typing:true});clearTimeout(tm);tm=setTimeout(()=>mp.update({typing:false}),1800)};
-$("minput").onkeydown=e=>{
-if(e.key==="Enter"&&!e.shiftKey&&!isMobile()){e.preventDefault();$("form").requestSubmit()}
-};
+$("minput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!isMobile()){e.preventDefault();$("form").requestSubmit()}};
 pres.on("value",s=>{const o=Object.values(s.val()||{}).find(u=>u.name!==me),st=$("status");
 if(!o){st.textContent="In attesa...";st.className="status"}
 else if(o.online&&o.typing){st.textContent=o.name+" sta scrivendo...";st.className="status typing"}
@@ -246,20 +213,14 @@ const dl=dayLabel(m.timestamp);
 if(dl!==lastDay){lastDay=dl;const dp=document.createElement("div");dp.className="day-pill";dp.textContent=dl;$("msgs").appendChild(dp)}
 const mine=m.sender===me;
 if(!mine&&!m.read&&!unreadBannerShown&&(bulk||document.hidden)){
-  unreadBannerShown=true;
-  clearUnreadBanner();
-  const ub=document.createElement("div");
-  ub.id="unread-banner";ub.className="unread-banner";
+  unreadBannerShown=true;clearUnreadBanner();
+  const ub=document.createElement("div");ub.id="unread-banner";ub.className="unread-banner";
   const spn=document.createElement("span");spn.textContent="Nuovi messaggi non letti";
-  ub.appendChild(spn);
-  $("msgs").appendChild(ub);
+  ub.appendChild(spn);$("msgs").appendChild(ub);
 }
 const r=document.createElement("div");r.id="msg-"+key;r.className="row "+(mine?"me":"other");
 if(m.text){r.dataset.txt=m.text;r.dataset.snd=m.sender}
-if(!mine&&!m.read){
-  if(!document.hidden){markRead(key,m)}
-  else{r.dataset.unread="1";if(!bulk)notifyDesktop()}
-}
+if(!mine&&!m.read){if(!document.hidden){markRead(key,m)}else{r.dataset.unread="1";if(!bulk)notifyDesktop()}}
 if(!mine){const sn=document.createElement("div");sn.className="name";sn.textContent=m.sender;r.appendChild(sn)}
 const b=document.createElement("div");b.className="bbl";
 if(m.img){
@@ -281,7 +242,7 @@ r.append(b,act);$("msgs").appendChild(r);
 if(!bulk){$("msgs").scrollTop=$("msgs").scrollHeight}
 }
 })();
+</script>
 <script src="story.js"></script>
 </body>
 </html>
-
