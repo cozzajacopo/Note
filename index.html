@@ -30,7 +30,8 @@ button:hover{opacity:.92}
 .err{color:#dc2626;font-size:.85rem;text-align:center;display:none}
 #chat{position:fixed;top:0;left:0;right:0;width:100%;height:100%;background:var(--bg);display:none;flex-direction:column;overflow:hidden}
 header{flex-shrink:0;padding:.85rem 1.25rem;background:var(--surf);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);gap:.6rem;z-index:10}
-.status{font-size:.85rem;color:var(--mut);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{font-size:.76rem;color:var(--mut);font-weight:500;line-height:1.25;min-width:0}
+.status strong{display:block;font-size:.9rem;color:var(--txt);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .status.on{color:#059669;font-weight:600}.status.typing{color:#6d28d9;font-style:italic;font-weight:600}
 .hbtns{display:flex;gap:.45rem;align-items:center;flex-shrink:0}
 .icon-btn{width:auto;padding:.45rem .7rem;font-size:.85rem;background:#ffffff;color:var(--txt);border:1px solid var(--line);border-radius:10px}
@@ -185,10 +186,14 @@ db.ref(".info/connected").on("value",s=>{if(s.val()===true){mp.onDisconnect().se
 $("minput").oninput=()=>{const el=$("minput");el.style.height="44px";el.style.height=Math.min(el.scrollHeight,130)+"px";mp.update({typing:true});clearTimeout(tm);tm=setTimeout(()=>mp.update({typing:false}),1800)};
 $("minput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!isMobile()){e.preventDefault();$("form").requestSubmit()}};
 pres.on("value",s=>{const o=Object.values(s.val()||{}).find(u=>u.name!==me),st=$("status");
-if(!o){st.textContent="In attesa...";st.className="status"}
-else if(o.online&&o.typing){st.textContent=o.name+" sta scrivendo...";st.className="status typing"}
-else if(o.online){st.textContent="● "+o.name+" è online";st.className="status on"}
-else{st.textContent=o.name+" — ultimo accesso alle "+new Date(o.last).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});st.className="status"}});
+st.textContent="";
+if(!o){st.textContent="In attesa...";st.className="status";return}
+const nm=document.createElement("strong"),sub=document.createElement("span");
+nm.textContent=o.name;
+if(o.online&&o.typing){sub.textContent="sta scrivendo...";st.className="status typing"}
+else if(o.online){sub.textContent="● online";st.className="status on"}
+else{sub.textContent="Ultimo accesso alle "+new Date(o.last).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});st.className="status"}
+st.append(nm,sub)});
 }
 if(me&&sp&&sp.length>=4){ref=db.ref("rooms/"+sp+"/messages");pres=db.ref("rooms/"+sp+"/presence");start()}
 $("join").onclick=()=>{const n=$("user").value.trim(),p=$("pin").value.trim().replace(/[.#$\[\]\/]/g,"");if(!n||p.length<4){$("err").style.display="block";return}me=n;sp=p;localStorage.setItem("u",n);localStorage.setItem("p",p);ref=db.ref("rooms/"+p+"/messages");pres=db.ref("rooms/"+p+"/presence");start()};
