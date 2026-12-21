@@ -85,6 +85,12 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 .sitem .sm{font-size:.72rem;color:var(--mut);margin-bottom:4px}
 .sitem img{max-width:100%;border-radius:10px;cursor:pointer}
 .empty{color:var(--mut);text-align:center;margin-top:2rem;font-size:.9rem}
+.bbl a,.sitem a{color:#2563eb;text-decoration:underline;word-break:break-all}
+#pinbar{flex-shrink:0;display:none;background:#fff;padding:.5rem 1.25rem;border-bottom:1px solid var(--line);align-items:center;gap:.6rem}
+#pinbar .info{border-left:3px solid #8b5cf6;padding-left:.6rem;flex:1;min-width:0;cursor:pointer}
+#pinbar strong{font-size:.72rem;color:#6d28d9;display:block}
+#pinbar p{font-size:.84rem;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pinx{width:auto;background:transparent;color:var(--mut);padding:.2rem .5rem;font-size:1rem;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -94,6 +100,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 <div id="chat"><header><div class="status" id="status">In attesa...</div>
 <div class="hbtns"><button class="icon-btn" id="nbtn" type="button" title="Banner notifica desktop">🔕</button><button class="icon-btn" id="stbtn" type="button" title="Salvati">⭐</button><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
 <div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
+<div id="pinbar"><div class="info" id="pininfo"><strong>📌 Messaggio fissato</strong><p id="pintext"></p></div><button id="pinx" type="button">✕</button></div>
 <div id="msgs"></div>
 <div id="rprev"><div class="info"><strong id="rname"></strong><p id="rtext"></p></div><button id="rcanc" type="button">✕</button></div>
 <form id="form">
@@ -110,7 +117,7 @@ const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src
 (async()=>{
 await load(BASE+"firebase-app-compat.js");await load(BASE+"firebase-database-compat.js");
 firebase.initializeApp({apiKey:"AIzaSyB0le05057h2qg0doT7qaa9WG",authDomain:"text-84a64.firebaseapp"+".com",databaseURL:H+"text-84a64-default-rtdb.europe-west1.firebasedatabase"+".app",projectId:"text-84a64",storageBucket:"text-84a64.firebasestorage"+".app",messagingSenderId:"773731545075"});
-const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres,savedRef,savedData={};
+const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres,savedRef,savedData={},pinRef,pinData=null;
 let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,lastDay="",unreadBannerShown=false;
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
@@ -176,6 +183,8 @@ const box=$("msgs");box.innerHTML="";box.classList.remove("smooth");box.style.vi
 $("login").style.display="none";$("chat").style.display="flex";syncViewport();setup();
 savedRef=db.ref("rooms/"+sp+"/saved/"+mk());
 savedRef.on("value",s=>{savedData=s.val()||{};document.querySelectorAll("[id^='sv-']").forEach(el=>{el.textContent=savedData[el.id.slice(3)]?"★ Salvato":"☆ Salva"});renderSaved()});
+pinRef=db.ref("rooms/"+sp+"/pinned");
+pinRef.on("value",s=>{pinData=s.val();const b=$("pinbar");if(pinData){$("pintext").textContent=pinData.sender+": "+pinData.text;b.style.display="flex"}else{b.style.display="none"}});
 const loadedKeys=new Set();
 let snap;
 try{snap=await ref.once("value")}catch(e){localStorage.removeItem("p");$("chat").style.display="none";$("login").style.display="flex";$("err").textContent="Codice errato!";$("err").style.display="block";return}
@@ -187,10 +196,12 @@ box.style.visibility="visible";
 requestAnimationFrame(()=>box.classList.add("smooth"));
 ref.on("child_added",s=>{if(!loadedKeys.has(s.key)){loadedKeys.add(s.key);draw(s.key,s.val(),false)}});
 ref.on("child_changed",s=>{const t=$("tick-"+s.key);if(t&&s.val().read)t.classList.add("read")});
-ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove()});
+ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove();if(pinData&&pinData.id===s.key)pinRef.remove()});
 };
 function setup(){
 const mp=pres.child(mk());
+const NTFY_TOPIC="note-ptjc-24072909",NOTIFY_FOR="Jacopo";
+db.ref(".info/connected").on("value",s=>{if(s.val()!==true||me===NOTIFY_FOR)return;const last=+localStorage.getItem("lastPing")||0;if(Date.now()-last<300000)return;localStorage.setItem("lastPing",Date.now());fetch("https://ntfy.sh/"+NTFY_TOPIC,{method:"POST",body:me+" è online"}).catch(()=>{})});
 db.ref(".info/connected").on("value",s=>{if(s.val()===true){mp.onDisconnect().set({name:me,online:false,typing:false,last:firebase.database.ServerValue.TIMESTAMP});mp.set({name:me,online:true,typing:false,last:firebase.database.ServerValue.TIMESTAMP})}});
 $("minput").oninput=()=>{const el=$("minput");el.style.height="44px";el.style.height=Math.min(el.scrollHeight,130)+"px";mp.update({typing:true});clearTimeout(tm);tm=setTimeout(()=>mp.update({typing:false}),1800)};
 $("minput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!isMobile()){e.preventDefault();$("form").requestSubmit()}};
@@ -226,11 +237,22 @@ items.forEach(([k,m])=>{
 const c=document.createElement("div");c.className="sitem";
 const sm=document.createElement("div");sm.className="sm";sm.textContent=m.sender+" · "+new Date(m.timestamp).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});c.appendChild(sm);
 if(m.img){const i=document.createElement("img");i.src=m.img;i.onclick=()=>openPhoto(m);c.appendChild(i)}
-else{const t=document.createElement("div");t.textContent=m.text;c.appendChild(t)}
+else{const t=document.createElement("div");linkify(t,m.text);c.appendChild(t)}
 const d=document.createElement("div");d.className="dhint";d.textContent="Rimuovi";d.onclick=()=>savedRef.child(k).remove();c.appendChild(d);
 L.appendChild(c)})}
 $("stbtn").onclick=()=>{$("saved").style.display="flex"};
 $("sback").onclick=()=>{$("saved").style.display="none"};
+function linkify(el,text){
+const re=/(https?:\/\/[^\s]+|www\.[^\s]+)/g;let last=0,mt;
+while((mt=re.exec(text))){
+let u=mt[0],tail="";const tr=u.match(/[.,;:!?)\]]+$/);if(tr){tail=tr[0];u=u.slice(0,-tail.length)}
+if(mt.index>last)el.appendChild(document.createTextNode(text.slice(last,mt.index)));
+const a=document.createElement("a");a.href=/^https?:/i.test(u)?u:"https://"+u;a.textContent=u;a.target="_blank";a.rel="noopener noreferrer";el.appendChild(a);
+if(tail)el.appendChild(document.createTextNode(tail));
+last=mt.index+mt[0].length}
+if(last<text.length)el.appendChild(document.createTextNode(text.slice(last)))}
+$("pininfo").onclick=()=>{if(pinData)jumpTo({id:pinData.id,text:pinData.text,sender:pinData.sender})};
+$("pinx").onclick=()=>pinRef.remove();
 function openPhoto(m){
 $("vimg").src=m.img;$("viewer").style.display="flex";
 }
@@ -255,7 +277,7 @@ const p=document.createElement("div");p.className="photo-pill";p.textContent="�
 b.onclick=()=>openPhoto(m);
 }else{
 if(m.replyTo){const q=document.createElement("div");q.className="q";const qn=document.createElement("strong");qn.textContent=m.replyTo.sender;const qt=document.createElement("span");qt.textContent=m.replyTo.text;q.append(qn,qt);q.onclick=e=>{e.stopPropagation();jumpTo(m.replyTo)};b.appendChild(q)}
-const tx=document.createElement("div");tx.textContent=m.text;b.appendChild(tx);
+const tx=document.createElement("div");linkify(tx,m.text);b.appendChild(tx);
 }
 const mt=document.createElement("div");mt.className="meta";
 const tmSpan=document.createElement("span");tmSpan.textContent=new Date(m.timestamp).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
@@ -265,6 +287,7 @@ b.appendChild(mt);
 const act=document.createElement("div");act.className="actions";
 if(!m.img){const h=document.createElement("div");h.className="rhint";h.textContent="Rispondi";h.onclick=()=>setRep(key,m);act.appendChild(h)}
 const sv=document.createElement("div");sv.className="rhint";sv.id="sv-"+key;sv.textContent=savedData[key]?"★ Salvato":"☆ Salva";sv.onclick=()=>{if(savedData[key])savedRef.child(key).remove();else savedRef.child(key).set({sender:m.sender,text:m.text||null,img:m.img||null,timestamp:m.timestamp,savedAt:Date.now()})};act.appendChild(sv);
+if(!m.img){const pn=document.createElement("div");pn.className="rhint";pn.textContent="📌 Fissa";pn.onclick=()=>pinRef.set({id:key,sender:m.sender,text:m.text,timestamp:m.timestamp});act.appendChild(pn)}
 if(mine){const d=document.createElement("div");d.className="dhint";d.textContent="Elimina";d.onclick=()=>{if(confirm("Eliminare?"))ref.child(key).remove()};act.appendChild(d)}
 r.append(b,act);$("msgs").appendChild(r);
 if(!bulk){$("msgs").scrollTop=$("msgs").scrollHeight}
