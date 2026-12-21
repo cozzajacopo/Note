@@ -79,6 +79,12 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 #viewer img{max-width:95vw;max-height:88dvh;object-fit:contain}
 #vclose{position:absolute;top:20px;left:20px;background:rgba(255,255,255,.2);width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;cursor:pointer}
 @media(max-width:767px){#nbtn{display:none}}
+#saved{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column}
+#slist{flex:1;overflow-y:auto;padding:1rem 1.25rem;display:flex;flex-direction:column;gap:.7rem}
+.sitem{background:#fff;border:1px solid var(--line);border-radius:14px;padding:.75rem .9rem;white-space:pre-wrap;word-wrap:break-word}
+.sitem .sm{font-size:.72rem;color:var(--mut);margin-bottom:4px}
+.sitem img{max-width:100%;border-radius:10px;cursor:pointer}
+.empty{color:var(--mut);text-align:center;margin-top:2rem;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -86,7 +92,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 <input id="user" placeholder="Il tuo nome" maxlength="20"><input id="pin" type="password" placeholder="Codice (min. 4 cifre)" inputmode="numeric">
 <button id="join" type="button">Apri</button><div class="err" id="err">Inserisci nome e un codice di almeno 4 cifre!</div></div></div>
 <div id="chat"><header><div class="status" id="status">In attesa...</div>
-<div class="hbtns"><button class="icon-btn" id="nbtn" type="button" title="Banner notifica desktop">🔕</button><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
+<div class="hbtns"><button class="icon-btn" id="nbtn" type="button" title="Banner notifica desktop">🔕</button><button class="icon-btn" id="stbtn" type="button" title="Salvati">⭐</button><button class="icon-btn" id="sbtn" type="button" title="Cerca">🔍</button><button class="out" id="out" type="button">Esci</button></div></header>
 <div id="sbar"><input id="sinput" placeholder="Cerca nei messaggi..." autocomplete="off"><span id="scount"></span><button id="sclose" type="button">✕</button></div>
 <div id="msgs"></div>
 <div id="rprev"><div class="info"><strong id="rname"></strong><p id="rtext"></p></div><button id="rcanc" type="button">✕</button></div>
@@ -96,6 +102,7 @@ form button[type=submit]{width:auto;border-radius:22px;padding:0 1.25rem;height:
 <textarea id="minput" rows="1" placeholder="Scrivi una nota..." autocomplete="off"></textarea>
 <button type="submit">Invia</button>
 </form></div>
+<div id="saved"><header><strong>⭐ Salvati</strong><button class="icon-btn" id="sback" type="button">✕</button></header><div id="slist"></div></div>
 <div id="viewer"><div id="vclose">✕</div><img id="vimg" src=""></div>
 <script>
 const H="https://",BASE=H+"www.gstatic"+".com/firebasejs/10.14.1/";
@@ -103,7 +110,7 @@ const load=s=>new Promise((r,j)=>{const e=document.createElement("script");e.src
 (async()=>{
 await load(BASE+"firebase-app-compat.js");await load(BASE+"firebase-database-compat.js");
 firebase.initializeApp({apiKey:"AIzaSyB0le05057h2qg0doT7qaa9WG",authDomain:"text-84a64.firebaseapp"+".com",databaseURL:H+"text-84a64-default-rtdb.europe-west1.firebasedatabase"+".app",projectId:"text-84a64",storageBucket:"text-84a64.firebasestorage"+".app",messagingSenderId:"773731545075"});
-const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres;
+const db=firebase.database(),$=i=>document.getElementById(i);let ref,pres,savedRef,savedData={};
 let me=localStorage.getItem("u")||"",sp=localStorage.getItem("p")||"",rep=null,tm=null,lastDay="",unreadBannerShown=false;
 const isMobile=()=>("ontouchstart" in window)||navigator.maxTouchPoints>0;
 const mk=()=>me.replace(/[.#$\[\]]/g,"_");
@@ -167,6 +174,8 @@ const start=async()=>{
 lastDay="";unreadBannerShown=false;
 const box=$("msgs");box.innerHTML="";box.classList.remove("smooth");box.style.visibility="hidden";
 $("login").style.display="none";$("chat").style.display="flex";syncViewport();setup();
+savedRef=db.ref("rooms/"+sp+"/saved/"+mk());
+savedRef.on("value",s=>{savedData=s.val()||{};document.querySelectorAll("[id^='sv-']").forEach(el=>{el.textContent=savedData[el.id.slice(3)]?"★ Salvato":"☆ Salva"});renderSaved()});
 const loadedKeys=new Set();
 let snap;
 try{snap=await ref.once("value")}catch(e){localStorage.removeItem("p");$("chat").style.display="none";$("login").style.display="flex";$("err").textContent="Codice errato!";$("err").style.display="block";return}
@@ -209,6 +218,19 @@ const rd=new FileReader();
 rd.onload=ev=>{const im=new Image();im.onload=()=>{const cv=document.createElement("canvas"),max=800;let w=im.width,h=im.height;if(w>max||h>max){if(w>h){h=Math.round(h*max/w);w=max}else{w=Math.round(w*max/h);h=max}}cv.width=w;cv.height=h;cv.getContext("2d").drawImage(im,0,0,w,h);ref.push({sender:me,img:cv.toDataURL("image/jpeg",0.65),timestamp:Date.now(),read:false})};im.src=ev.target.result};
 rd.readAsDataURL(f);e.target.value="";
 };
+function renderSaved(){
+const L=$("slist");L.innerHTML="";
+const items=Object.entries(savedData).sort((a,b)=>b[1].savedAt-a[1].savedAt);
+if(!items.length){const e=document.createElement("div");e.className="empty";e.textContent="Nessun messaggio salvato";L.appendChild(e);return}
+items.forEach(([k,m])=>{
+const c=document.createElement("div");c.className="sitem";
+const sm=document.createElement("div");sm.className="sm";sm.textContent=m.sender+" · "+new Date(m.timestamp).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});c.appendChild(sm);
+if(m.img){const i=document.createElement("img");i.src=m.img;i.onclick=()=>openPhoto(m);c.appendChild(i)}
+else{const t=document.createElement("div");t.textContent=m.text;c.appendChild(t)}
+const d=document.createElement("div");d.className="dhint";d.textContent="Rimuovi";d.onclick=()=>savedRef.child(k).remove();c.appendChild(d);
+L.appendChild(c)})}
+$("stbtn").onclick=()=>{$("saved").style.display="flex"};
+$("sback").onclick=()=>{$("saved").style.display="none"};
 function openPhoto(m){
 $("vimg").src=m.img;$("viewer").style.display="flex";
 }
@@ -242,6 +264,7 @@ if(mine){const tk=document.createElement("span");tk.id="tick-"+key;tk.className=
 b.appendChild(mt);
 const act=document.createElement("div");act.className="actions";
 if(!m.img){const h=document.createElement("div");h.className="rhint";h.textContent="Rispondi";h.onclick=()=>setRep(key,m);act.appendChild(h)}
+const sv=document.createElement("div");sv.className="rhint";sv.id="sv-"+key;sv.textContent=savedData[key]?"★ Salvato":"☆ Salva";sv.onclick=()=>{if(savedData[key])savedRef.child(key).remove();else savedRef.child(key).set({sender:m.sender,text:m.text||null,img:m.img||null,timestamp:m.timestamp,savedAt:Date.now()})};act.appendChild(sv);
 if(mine){const d=document.createElement("div");d.className="dhint";d.textContent="Elimina";d.onclick=()=>{if(confirm("Eliminare?"))ref.child(key).remove()};act.appendChild(d)}
 r.append(b,act);$("msgs").appendChild(r);
 if(!bulk){$("msgs").scrollTop=$("msgs").scrollHeight}
