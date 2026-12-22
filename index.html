@@ -201,7 +201,7 @@ ref.on("child_removed",s=>{const e=$("msg-"+s.key);if(e)e.remove();if(pinData&&p
 function setup(){
 const mp=pres.child(mk());
 const NTFY_TOPIC="note-ptjc-24072909",NOTIFY_FOR="Jacopo";
-db.ref(".info/connected").on("value",s=>{if(s.val()!==true||me===NOTIFY_FOR)return;const last=+localStorage.getItem("lastPing")||0;if(Date.now()-last<5000)return;localStorage.setItem("lastPing",Date.now());fetch("https://ntfy.sh/"+NTFY_TOPIC,{method:"POST",body:me+" è online"}).then(r=>alert("ntfy: "+r.status)).catch(e=>alert("ntfy errore: "+e))});
+db.ref(".info/connected").on("value",s=>{if(s.val()!==true||me===NOTIFY_FOR)return;const last=+localStorage.getItem("lastPing")||0;if(Date.now()-last<5000)return;localStorage.setItem("lastPing",Date.now());const u="https://ntfy.sh/"+NTFY_TOPIC+"/publish?message="+encodeURIComponent(me+" è online");fetch(u,{mode:"no-cors"}).then(()=>alert("ntfy inviato")).catch(e=>{new Image().src=u;alert("ntfy errore: "+e)})});
 db.ref(".info/connected").on("value",s=>{if(s.val()===true){mp.onDisconnect().set({name:me,online:false,typing:false,last:firebase.database.ServerValue.TIMESTAMP});mp.set({name:me,online:true,typing:false,last:firebase.database.ServerValue.TIMESTAMP})}});
 $("minput").oninput=()=>{const el=$("minput");el.style.height="44px";el.style.height=Math.min(el.scrollHeight,130)+"px";mp.update({typing:true});clearTimeout(tm);tm=setTimeout(()=>mp.update({typing:false}),1800)};
 $("minput").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!isMobile()){e.preventDefault();$("form").requestSubmit()}};
